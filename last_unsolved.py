@@ -1,8 +1,6 @@
 #!/usr/bin/env uv-shebang
 import collections
 import datetime
-import pprint
-import sys
 import time
 
 import click
@@ -14,10 +12,8 @@ import env
 import param
 
 
-BASE_URL = "https://www.nytimes.com/svc/crosswords"
-LIST_URL = (
-    BASE_URL + "/v3/puzzles.json?publish_type=daily&date_start={start}&date_end={end}"
-)
+LIST_URL = "/svc/games/v1/archive/crossword_daily/{start}/{end}"
+DETAILS_URL = "/svc/games/state/crossword_daily/latests?puzzle_ids={ids}"
 FIRST_PUZZLE = datetime.date(1993, 11, 21)
 
 
@@ -124,20 +120,18 @@ def main(db, debug, open, start, stats, summary):
                 end=month_end_date(date),
             )
 
-            if debug:
-                print(f"Fetching {url}", file=sys.stderr)
+            contents = cookie.fetch(url, debug=debug)
 
-            response = cookie.get_with_cookie(url)
-            response.raise_for_status()
-            contents = response.json()
-            if debug:
-                pprint.pprint(contents)
+            url = DETAILS_URL.format(ids=",".join(str(r["id"]) for r in contents))
+            details = cookie.fetch(url, debug=debug)
 
-            for result in contents["results"]:
+            for state in details["states"]:
+                print_date = state["print_date"]
+                solved = state["game_data"]["completionFraction"] == 1.0
                 db.execute(
                     "INSERT INTO solved (date, solved) VALUES (?, ?) "
                     "ON CONFLICT(date) DO UPDATE SET solved = excluded.solved;",
-                    (result["print_date"], result["solved"]),
+                    (print_date, solved),
                 )
             db.commit()
 

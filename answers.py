@@ -42,12 +42,10 @@ def main(date, mini):
 
     if os.path.exists(f"{date}.json"):
         contents = open(f"{date}.json").read()
+        data = json.loads(contents)
     else:
-        response = cookie.get_with_cookie(url)
-        response.raise_for_status()
-        contents = response.text
+        data = cookie.fetch(url)
 
-    data = json.loads(contents)
     puzzle = data.get("body", [{}])[0]
     print(puzzle_to_string(puzzle))
 

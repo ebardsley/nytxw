@@ -1,7 +1,10 @@
 #!/usr/bin/env uv-shebang
 import contextlib
 import datetime
+import pprint
 import sqlite3
+import sys
+import urllib
 
 import click
 import requests
@@ -9,6 +12,7 @@ import requests
 import env
 import param
 
+BASE_URL = "https://www.nytimes.com"
 DB = env.getenv("NYTXW_COOKIE_SQLITE3", env.DIR / "data/cookie.sqlite3")
 
 
@@ -80,6 +84,23 @@ def initialize(db):
 def invalidate(cookie, filename=DB):
     with contextlib.closing(sqlite3.connect(filename)) as db:
         db.execute("UPDATE cookies SET VALID=? WHERE cookie=?", (False, cookie))
+
+
+def fetch(url, debug=False, headers=None):
+    parsed = urllib.parse.urlparse(url)
+    if not parsed.netloc:
+        url = urllib.parse.urljoin(BASE_URL, parsed.geturl())
+
+    if debug:
+        print(f"Fetching {url}", file=sys.stderr)
+
+    response = get_with_cookie(url, headers=headers)
+    response.raise_for_status()
+    contents = response.json()
+    if debug:
+        pprint.pprint(contents)
+
+    return contents
 
 
 def get_with_cookie(url, headers=None):

@@ -10,9 +10,6 @@ import cookie
 import env
 import param
 
-# TODO: remove this after a suitable delay
-LEADERBOARD_URL = "https://www.nytimes.com/svc/crosswords/v6/leaderboard/mini.json"
-
 # New interface, as of 2026/02/10-ish.
 # https://github.com/theodoretliu/crossword-leaderboard/blob/dafa30041ab85dfa7eca9fe03a4becde22dd9540/api-reverse-engineer.md
 GRAPHQL_URL = "https://samizdat-graphql.nytimes.com/graphql/v2?operationName=UserDetails&variables=%7B%22printDate%22:%22{}%22%7D&extensions=%7B%22persistedQuery%22:%7B%22sha256Hash%22:%223f462df6ff876e20c737369faf1d3d65725fa54e62ff4039ee13c3e22ecc14f5%22,%22version%22:1%7D%7D"
@@ -135,10 +132,7 @@ def main(announce, channel, date, db, remind):
         "nyt-app-version": "1.0.0",
         "nyt-token": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAiKjdfob/ixNCvLETwnQ3AalkGSm9NX4gcRbOudrtHmBmIJbWb8Xgu3QH516Edr1qD7A+w+5d0p/WsNCpWDLrqfjTIwMft+jtOQG44l7akD9yi9Gaq/6hS3cuntkY25AYR3WtQPqrtxClX+qQdhMmzlA0sRAXKM8dSbIpsNV9uUOclt3JwB4omwFGj4J+pqzsfYZfB/tlx+BPGjCYGNcZ9O9UvtCpLRLgCJmTugL6V/U581gY8mqp+22aVjbEJik+F0j8xTNSxCOV2PLMpNrRSiDZ8FaKtq8ap/HPey5M7qYZQqclfqsEJMXG/KE3PiaTIbO37caFa80FvzfV8MZw1wIDAQAB",
     }
-    url = GRAPHQL_URL.format(date)
-    response = cookie.get_with_cookie(url, headers=headers)
-    response.raise_for_status()
-    contents = response.text
+    contents = cookie.fetch(GRAPHQL_URL.format(date), headers=headers)
 
     data = parse_graphql_json(contents)
     if not data.get("date"):
@@ -184,8 +178,9 @@ def parse_json(contents):
     }
 
 
-def parse_graphql_json(contents):
-    j = json.loads(contents)
+def parse_graphql_json(j):
+    if isinstance(j, str):
+        j = json.loads(j)
     edges = j.get("data", {}).get("user", {}).get("friends", {}).get("edges", [])
     scores = [
         {
